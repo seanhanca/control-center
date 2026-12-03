@@ -18,7 +18,7 @@ import (
 )
 
 func TestOnchainBundleDeterminismCredentialRotationAndHeldIdentity(t *testing.T) {
-	c := onchain.Config{Version: 1, Generation: 1, CredentialRevision: 1, Mode: "onchain", Network: "custom", ChainID: 1, Controller: "0x" + strings.Repeat("1", 40), Recipient: "0x" + strings.Repeat("2", 40), RPCSecret: strings.Repeat("c", 64), RedeemerURL: "https://redeemer.example", RPCGrants: []string{"10.0.0.2:443"}, RedeemerGrants: []string{"10.0.0.3:443"}, WeiPerUSD: "100", TicketFaceValue: "100", TicketWinProb: "1", MaxPendingTickets: 100, MaxTicketsPerRecipient: 10}
+	c := onchain.Config{Version: 1, Generation: 1, CredentialRevision: 1, Mode: "onchain", Network: "custom", ChainID: 1, Controller: "0x" + strings.Repeat("1", 40), Recipient: "0x" + strings.Repeat("2", 40), RPCSecret: strings.Repeat("c", 64), RedeemerURL: "https://redeemer.example", RPCGrants: []string{"10.0.0.2:443"}, RedeemerGrants: []string{"10.0.0.3:443"}, WeiPerUSD: "100", TicketFaceValue: "100", MaxPendingTickets: 100, MaxTicketsPerRecipient: 10}
 	m := Desired{Machine: Machine{NodeID: "aaaaaaaaaaaaaaaaaaaaaaaaaa", CredentialVersion: 1, InstallDir: "/srv/livepeer", K3sVersion: "v1.37.2+k3s1"}, Onchain: c, RuntimeImage: "registry.invalid/runtime@sha256:" + strings.Repeat("a", 64), NodeImage: "registry.invalid/node@sha256:" + strings.Repeat("b", 64)}
 	b, d, e := Build(m)
 	if e != nil {
@@ -122,6 +122,19 @@ func TestOnchainBundleDeterminismCredentialRotationAndHeldIdentity(t *testing.T)
 	parsed, e = transport.ReadMetadata(files["runtime.json"])
 	if e != nil || parsed.Onchain.Onchain() || parsed.Onchain.Recipient != "" || parsed.Onchain.RPCSecret != "" {
 		t.Fatal("held offchain workload inherited desired onchain inputs", parsed.Onchain, e)
+	}
+}
+
+func TestAdaptiveTicketSettings(t *testing.T) {
+	config := onchain.Config{Mode: "onchain", RedeemerURL: "https://redeemer.example", MaxTicketEV: "30000000000000", MaxBatchEV: "3000000000000000", MeteredTicketSeconds: 3, PayerDepositMultiplier: 2}
+	rendered := specializeOnchain("  orchestrator.toml: |\n    Network = \"offchain\"\n", Desired{Onchain: config})
+	for _, want := range []string{`MaxTicketEV = "30000000000000"`, `MaxBatchEV = "3000000000000000"`, "MeteredTicketSeconds = 3", "PayerDepositMultiplier = 2"} {
+		if !strings.Contains(rendered, want) {
+			t.Fatalf("missing %q in:\n%s", want, rendered)
+		}
+	}
+	if strings.Contains(rendered, "TicketWinProb") {
+		t.Fatal("rendered legacy win probability")
 	}
 }
 

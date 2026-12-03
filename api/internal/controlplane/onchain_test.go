@@ -29,7 +29,7 @@ func onchainSettings(t *testing.T, s *Server) onchain.Config {
 	s.params.OnchainWebhookSecret = strings.Repeat("w", 32)
 	ref := rpcSecret(t, s, "https://rpc.example/private-token")
 	s.params.Mode = "onchain"
-	c := onchain.Config{Version: 1, CredentialRevision: 1, Mode: "onchain", Network: "arbitrum-one-mainnet", ChainID: 42161, Controller: mainnetController, Recipient: orchA, RPCSecret: ref, RedeemerURL: "https://api.example/redemption", WeiPerUSD: "1000000000000000", TicketFaceValue: "1000", TicketWinProb: "100", MaxPendingTickets: 100, MaxTicketsPerRecipient: 10}
+	c := onchain.Config{Version: 1, CredentialRevision: 1, Mode: "onchain", Network: "arbitrum-one-mainnet", ChainID: 42161, Controller: mainnetController, Recipient: orchA, RPCSecret: ref, RedeemerURL: "https://api.example/redemption", WeiPerUSD: "1000000000000000", TicketFaceValue: "1000", MaxPendingTickets: 100, MaxTicketsPerRecipient: 10}
 	template := c
 	template.Recipient = ""
 	template.CredentialRevision = 0
@@ -379,7 +379,7 @@ func TestOnchainTemplateRejectsMachineFieldsAndUnknownSettings(t *testing.T) {
 	if _, err = s.loadOnchainTemplate(); err != nil {
 		t.Fatal(err)
 	}
-	for _, field := range []string{`"recipient":"0x1111111111111111111111111111111111111111",`, `"generation":1,`, `"unrecognized":true,`} {
+	for _, field := range []string{`"recipient":"0x1111111111111111111111111111111111111111",`, `"generation":1,`, `"ticket_win_prob":"100",`, `"unrecognized":true,`} {
 		bad := append([]byte("{"+field), raw[1:]...)
 		if err = os.WriteFile(s.params.OnchainConfigFile, bad, 0600); err != nil {
 			t.Fatal(err)

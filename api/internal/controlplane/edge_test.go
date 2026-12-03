@@ -141,6 +141,13 @@ func TestPublicHandlerHidesPrivateRoutes(t *testing.T) {
 func TestPublicHandlerRedemption(t *testing.T) {
 	var got struct{ method, path, query, body, host, forwarded string }
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			if r.URL.Path != "/fee-estimate" || r.Header.Get("Authorization") != "" || r.Header.Get("Cookie") != "" {
+				t.Errorf("unexpected fee estimate request: %s", r.URL.Path)
+			}
+			io.WriteString(w, `{"fee_wei":"100"}`)
+			return
+		}
 		body, _ := io.ReadAll(r.Body)
 		got.method, got.path, got.query, got.body, got.host, got.forwarded = r.Method, r.URL.Path, r.URL.RawQuery, string(body), r.Host, r.Header.Get("X-Forwarded-Proto")
 		w.Header().Set("Content-Type", "application/json")
@@ -160,9 +167,14 @@ func TestPublicHandlerRedemption(t *testing.T) {
 	if got.method != http.MethodPost || got.path != "/tickets" || got.query != "batch=1" || got.body != `{"ticket":"t"}` || got.host != "api.example" || got.forwarded != "https" {
 		t.Fatalf("upstream saw %+v", got)
 	}
+	estimate := edgeRequest(h, http.MethodGet, "/redemption/fee-estimate", map[string]string{"Authorization": "Bearer test", "Cookie": "session=test"}, "")
+	if estimate.Code != http.StatusOK || estimate.Body.String() != `{"fee_wei":"100"}` {
+		t.Fatal(estimate.Code, estimate.Body.String())
+	}
 
 	for _, tc := range []struct{ method, target string }{
 		{http.MethodGet, "/redemption/tickets"},
+		{http.MethodPost, "/redemption/fee-estimate"},
 		{http.MethodPut, "/redemption/tickets"},
 		{http.MethodPost, "/redemption/other"},
 		{http.MethodPost, "/redemption"},

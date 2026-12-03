@@ -32,7 +32,10 @@ type Config struct {
 	ETHUSDFeed             string   `json:"eth_usd_feed,omitempty"`
 	PriceMaxAge            string   `json:"price_max_age,omitempty"`
 	TicketFaceValue        string   `json:"ticket_face_value,omitempty"`
-	TicketWinProb          string   `json:"ticket_win_prob,omitempty"`
+	MaxTicketEV            string   `json:"max_ticket_ev,omitempty"`
+	MaxBatchEV             string   `json:"max_batch_ev,omitempty"`
+	MeteredTicketSeconds   int64    `json:"metered_ticket_seconds,omitempty"`
+	PayerDepositMultiplier int64    `json:"payer_deposit_multiplier,omitempty"`
 	MaxPendingTickets      int      `json:"max_pending_tickets,omitempty"`
 	MaxTicketsPerRecipient int      `json:"max_tickets_per_recipient,omitempty"`
 }
@@ -53,7 +56,8 @@ func (c Config) Validate() error {
 	if c.Mode == "offchain" {
 		d := c
 		d.Generation = 0
-		if d.CredentialRevision != 0 || d.Network != "" || d.Recipient != "" || d.ChainID != 0 || d.Controller != "" || d.RPCSecret != "" || d.RedeemerURL != "" || d.WeiPerUSD != "" || d.ETHUSDFeed != "" || d.TicketFaceValue != "" || d.TicketWinProb != "" || len(d.RPCGrants)+len(d.RedeemerGrants) > 0 || d.PriceMaxAge != "" || d.MaxPendingTickets != 0 || d.MaxTicketsPerRecipient != 0 {
+		if d.CredentialRevision != 0 || d.Network != "" || d.Recipient != "" || d.ChainID != 0 || d.Controller != "" || d.RPCSecret != "" || d.RedeemerURL != "" || d.WeiPerUSD != "" || d.ETHUSDFeed != "" || d.TicketFaceValue != "" || len(d.RPCGrants)+len(d.RedeemerGrants) > 0 || d.PriceMaxAge != "" || d.MaxPendingTickets != 0 || d.MaxTicketsPerRecipient != 0 ||
+			d.MaxTicketEV != "" || d.MaxBatchEV != "" || d.MeteredTicketSeconds != 0 || d.PayerDepositMultiplier != 0 {
 			return bad
 		}
 		return nil
@@ -85,15 +89,25 @@ func (c Config) Validate() error {
 			return errors.New("eth_usd_feed requires an address and price_max_age between zero and 24h")
 		}
 	}
-	max := new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 256), big.NewInt(1))
-	for _, s := range []string{c.TicketFaceValue, c.TicketWinProb} {
-		n, ok := new(big.Int).SetString(s, 10)
-		if !ok || n.Sign() <= 0 || n.Cmp(max) > 0 || n.String() != s {
+	faceValue, ok := new(big.Int).SetString(c.TicketFaceValue, 10)
+	if !ok || faceValue.Sign() <= 0 || faceValue.BitLen() > 256 || faceValue.String() != c.TicketFaceValue {
+		return bad
+	}
+	if c.MeteredTicketSeconds < 0 || c.PayerDepositMultiplier < 0 {
+		return bad
+	}
+	for _, s := range []string{c.MaxTicketEV, c.MaxBatchEV} {
+		if s == "" {
+			continue
+		}
+		if len(s) > 128 {
+			return bad
+		}
+		if cap, ok := new(big.Rat).SetString(s); !ok || cap.Sign() <= 0 {
 			return bad
 		}
 	}
-	w, _ := new(big.Int).SetString(c.TicketWinProb, 10)
-	if w.Cmp(max) == 0 || c.MaxPendingTickets < 1 || c.MaxPendingTickets > 1000000 || c.MaxTicketsPerRecipient < 1 || c.MaxTicketsPerRecipient > c.MaxPendingTickets {
+	if c.MaxPendingTickets < 1 || c.MaxPendingTickets > 1000000 || c.MaxTicketsPerRecipient < 1 || c.MaxTicketsPerRecipient > c.MaxPendingTickets {
 		return bad
 	}
 	for _, grants := range [][]string{c.RPCGrants, c.RedeemerGrants} {

@@ -11,7 +11,7 @@ PostgreSQL and authentication use the Supabase project selected in the private
 | Hostname | Origin | Routes |
 | --- | --- | --- |
 | `controlcenter.livepeer.live` | Cloudflare Worker `controlcenter-ui-production` (route `controlcenter.livepeer.live/*`) | UI with SPA routes such as `/auth/callback` and `/invite`, `/bootstrap.sh`, versioned `/bootstrap/releases/*` from R2 |
-| `controlcenter-api.livepeer.live` | `http://localhost:43811` | API public listener: `/api/*` (CORS for `AllowedOrigins`), `/v1/*`, `/discovery`, `POST /redemption/tickets` |
+| `controlcenter-api.livepeer.live` | `http://localhost:43811` | API public listener: `/api/*` (CORS for `AllowedOrigins`), `/v1/*`, `/discovery`, `GET /redemption/fee-estimate`, `POST /redemption/tickets` |
 | `controlcenter-registry.livepeer.live` | `http://localhost:53812` | Read-only OCI registry `/v2/*` |
 | `controlcenter-secrets.livepeer.live` | `http://localhost:23812` | Operator secrets API |
 | `controlcenter-grafana.livepeer.live` | `http://localhost:13812` | Telemetry dashboards; Cloudflare Access required |
@@ -27,9 +27,9 @@ reachable only on the Compose networks. `PublicListen` (`43811`) is the tunnel
 origin: it omits `/metrics` and `/internal/*`, except the secrets-service
 metadata and membership callbacks that a secrets service on another host
 reaches over HTTPS with the shared metadata token. It forwards
-`POST /redemption/tickets` to `RedeemerUpstreamURL` as `/tickets`. Keep the
-redeemer URL in Node configurations (`redeemer_url` in `onchain.json`) on the
-API hostname.
+`POST /redemption/tickets` to `/tickets` and `GET /redemption/fee-estimate` to
+`/fee-estimate` on `RedeemerUpstreamURL`. The fee estimate needs no ticket
+submission credential. Keep `redeemer_url` in `onchain.json` on the API hostname.
 
 `GET /internal/deployment` on `Listen` reports the API's baked Git revision and
 the `RuntimeImage`, `RuntimeConnectorImage` and `RuntimeNodeImage` it loaded at

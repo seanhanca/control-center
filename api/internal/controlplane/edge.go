@@ -77,8 +77,7 @@ func publicCallback(r *http.Request, clean string) bool {
 
 // PublicHandler serves the Internet-facing API hostname. Other internal
 // callbacks and metrics stay on the private listener. Winning-ticket
-// submissions under the Node-facing redeemer URL (…/redemption) are forwarded
-// to the redeemer.
+// submissions and aggregate fee estimates are forwarded to the redeemer.
 func (s *Server) PublicHandler() http.Handler {
 	api := s.Handler()
 	redeemer := s.redeemerProxy()
@@ -92,7 +91,9 @@ func (s *Server) PublicHandler() http.Handler {
 		case clean == "/internal" || strings.HasPrefix(clean, "/internal/") || clean == "/metrics":
 			fail(w, http.StatusNotFound, "not found")
 		case clean == "/redemption" || strings.HasPrefix(clean, "/redemption/"):
-			if redeemer == nil || r.URL.Path != "/redemption/tickets" || r.Method != http.MethodPost {
+			tickets := r.URL.Path == "/redemption/tickets" && r.Method == http.MethodPost
+			estimate := r.URL.Path == "/redemption/fee-estimate" && r.Method == http.MethodGet
+			if redeemer == nil || !(tickets || estimate) {
 				fail(w, http.StatusNotFound, "not found")
 				return
 			}
@@ -116,7 +117,11 @@ func (s *Server) redeemerProxy() http.Handler {
 	upstream.Path = ""
 	return &httputil.ReverseProxy{
 		Rewrite: func(r *httputil.ProxyRequest) {
-			r.Out.URL.Path, r.Out.URL.RawPath = "/tickets", ""
+			r.Out.URL.Path, r.Out.URL.RawPath = strings.TrimPrefix(r.In.URL.Path, "/redemption"), ""
+			if r.In.Method == http.MethodGet {
+				r.Out.Header.Del("Authorization")
+				r.Out.Header.Del("Cookie")
+			}
 			r.SetURL(upstream)
 			r.Out.Host = r.In.Host
 			r.SetXForwarded()

@@ -9,7 +9,6 @@
   "eth_usd_feed": "0x639Fe6ab55C921f74e7fac1ee960C0B6293ba612",
   "price_max_age": "2h",
   "ticket_face_value": "1000000000000000",
-  "ticket_win_prob": "1000000000000000000000000000000000000000000000000000000000000000",
   "max_pending_tickets": 100000,
   "max_tickets_per_recipient": 10000
 }
