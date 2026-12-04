@@ -91,6 +91,12 @@ func (s *Manager) Gate(ctx context.Context, m Machine, state *State, desired Des
 		state.ApplyingConfigDigest = ""
 		state.ApplyingUpgradeVersion = ""
 	}
+	// A failed observation holds the applied workload without requesting a drain.
+	// Release that hold when the configuration did not change.
+	if !state.DrainRequested && state.HeldOrchestrator != "" && old.ConfigDigest == digest && digest != state.UnconfirmedForcedDigest {
+		state.HeldOrchestrator, state.HeldUpgradePlan = "", ""
+		state.RolloutReason = ""
+	}
 	if !state.DrainRequested && state.HeldOrchestrator == "" && old.ConfigDigest == digest && digest != state.UnconfirmedForcedDigest {
 		if desired.Onchain.Onchain() && state.ApprovedConfigDigest != digest {
 			if !desired.OnchainReady {
